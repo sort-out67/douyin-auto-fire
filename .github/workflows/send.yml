@@ -30,7 +30,7 @@ jobs:
       WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
       WEBHOOK_HEADERS: ${{ secrets.WEBHOOK_HEADERS }}
       WEBHOOK_TEMPLATE: ${{ secrets.WEBHOOK_TEMPLATE }}
-      HEADLESS: "false"
+      HEADLESS: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -115,9 +115,9 @@ jobs:
         shell: bash
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.dry_run }}" == "true" ]]; then
-            xvfb-run -a -s "-screen 0 1440x1000x24" python run.py --dry-run
+            python run.py --dry-run
           else
-            xvfb-run -a -s "-screen 0 1440x1000x24" python run.py
+            python run.py
           fi
       - name: Upload diagnostics
         if: failure()
