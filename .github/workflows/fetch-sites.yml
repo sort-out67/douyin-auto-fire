@@ -1,0 +1,52 @@
+name: Fetch Foreign Sites via US IP
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/fetch-sites.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe sites from US runner
+        run: |
+          {
+            echo "=== runner date ==="
+            date -u
+            echo "=== runner IP info ==="
+            curl -sS --max-time 15 "https://ipinfo.io/json" 2>&1 | head -c 500
+            echo ""
+            echo ""
+            for entry in \
+              "google|https://www.google.com" \
+              "wikipedia|https://en.wikipedia.org/wiki/Internet" \
+              "bbc|https://www.bbc.com/news" \
+              "reddit|https://www.reddit.com" \
+              "stackoverflow|https://stackoverflow.com" \
+              "medium|https://medium.com" \
+              "facebook|https://www.facebook.com" \
+              "instagram|https://www.instagram.com" \
+              "telegram|https://telegram.org" \
+              "gmail|https://mail.google.com"; do
+              name="${entry%%|*}"
+              url="${entry#*|}"
+              echo "=== $name ==="
+              curl -sS -L -o /tmp/page.html -w "http=%{http_code} size=%{size_download} time=%{time_total}s final=%{url_effective}\n" --max-time 20 "$url" 2>&1 || echo "REQUEST FAILED"
+              grep -oP '(?<=<title>).*?(?=</title>)' /tmp/page.html 2>/dev/null | head -1 | cut -c1-150 || echo "(no title tag)"
+              echo ""
+            done
+          } > sites-result.txt 2>&1
+      - name: Commit result
+        run: |
+          git config user.name "workbuddy-bot"
+          git config user.email "workbuddy@users.noreply.github.com"
+          git add -f sites-result.txt
+          git commit -m "foreign sites probe result" || echo "no changes"
+          git push || echo "push failed"
