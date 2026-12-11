@@ -1,0 +1,44 @@
+name: Fetch X via GitHub Server
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/fetch-x.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test X access from US runner
+        run: |
+          {
+            echo "=== runner date ==="
+            date -u
+            echo "=== x.com homepage ==="
+            curl -sS -o /dev/null -w "x.com http=%{http_code} time=%{time_total}s\n" --max-time 25 "https://x.com" 2>&1 || echo "x.com FAILED"
+            echo "=== twitter.com homepage ==="
+            curl -sS -o /dev/null -w "twitter.com http=%{http_code} time=%{time_total}s\n" --max-time 25 "https://twitter.com" 2>&1 || echo "twitter.com FAILED"
+            echo "=== api.x.com ==="
+            curl -sS -o /dev/null -w "api.x.com http=%{http_code} time=%{time_total}s\n" --max-time 25 "https://api.x.com" 2>&1 || echo "api.x.com FAILED"
+            echo "=== X oembed (jack first tweet) ==="
+            curl -sS --max-time 25 "https://publish.twitter.com/oembed?url=https://twitter.com/jack/status/20" 2>&1 | head -c 2000 || echo "oembed FAILED"
+            echo ""
+            echo "=== syndication tweet-result ==="
+            curl -sS --max-time 25 "https://cdn.syndication.twimg.com/tweet-result?id=20&lang=en" 2>&1 | head -c 2000 || echo "syndication FAILED"
+            echo ""
+            echo "=== direct status detail ==="
+            curl -sSI --max-time 25 "https://x.com/jack" 2>&1 | head -20 || echo "header fetch FAILED"
+          } > x-result.txt 2>&1
+      - name: Commit result
+        run: |
+          git config user.name "workbuddy-bot"
+          git config user.email "workbuddy@users.noreply.github.com"
+          git add -f x-result.txt
+          git commit -m "x fetch result" || echo "no changes"
+          git push || echo "push failed"
